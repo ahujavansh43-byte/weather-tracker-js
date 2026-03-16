@@ -1,110 +1,108 @@
-const consoleBox = document.getElementById("consoleBox");
-const errorMsg = document.getElementById("errorMsg");
+const API_KEY = "dd8c66ab71f7bf9bfca588659e375b7a";
 
-function log(message) {
-    console.log(message);
-    consoleBox.innerHTML += message + "<br>";
-}
+const btn = document.getElementById("searchBtn");
+const input = document.getElementById("cityInput");
+const weatherBox = document.getElementById("weatherDisplay");
+const historyBox = document.getElementById("historyList");
+const consoleBox = document.getElementById("eventLog");
 
-function runEventLoopDemo() {
+window.onload = function () {
+    showHistory();
+};
 
-    log("1️⃣ Sync Start");
+// Event Loop Demo Function
+function showEventLoopDemo() {
 
-    setTimeout(() => {
-        log("5️⃣ setTimeout (Macrotask)");
-    }, 0);
-
-    Promise.resolve().then(() => {
-        log("4️⃣ Promise.then (Microtask)");
-    });
-
-    log("2️⃣ Sync End");
-}
-
-runEventLoopDemo();
-
-async function fetchWeather() {
-
-    errorMsg.innerText = "";
     consoleBox.innerHTML = "";
 
-    log("1️⃣ Sync Start");
-    log("3️⃣ [ASYNC] Start fetching");
+    consoleBox.innerHTML += "1️⃣ Sync Start<br>";
 
-    const cityInput = document.getElementById("cityInput").value.trim();
+    setTimeout(function () {
+        consoleBox.innerHTML += "4️⃣ setTimeout (Macrotask)<br>";
+    }, 0);
+
+    Promise.resolve().then(function () {
+        consoleBox.innerHTML += "3️⃣ Promise.then (Microtask)<br>";
+    });
+
+    consoleBox.innerHTML += "[ASYNC] Start fetching<br>";
+    consoleBox.innerHTML += "2️⃣ Sync End<br>";
+}
+
+async function getWeather(city) {
+
+    showEventLoopDemo();
+
+    weatherBox.innerHTML = "Loading...";
 
     try {
 
-        const geoResponse = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${cityInput}`
+        const response = await fetch(
+            `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${API_KEY}`
         );
 
-        const geoData = await geoResponse.json();
+        const data = await response.json();
 
-        if (!geoData.results) {
-            throw new Error("City not found");
+        if (response.status === 404) {
+            weatherBox.innerHTML = "<p style='color:red'>City not found</p>";
+            return;
         }
 
-        const { latitude, longitude, name, country } = geoData.results[0];
+        weatherBox.innerHTML = `
+            <h3>${data.name}, ${data.sys.country}</h3>
+            <p>Temperature: ${data.main.temp} °C</p>
+            <p>Condition: ${data.weather[0].description}</p>
+            <p>Humidity: ${data.main.humidity}%</p>
+            <p>Wind: ${data.wind.speed} m/s</p>
+        `;
 
-        const weatherResponse = await fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`
-        );
+        consoleBox.innerHTML += "[ASYNC] Data received<br>";
 
-        const weatherData = await weatherResponse.json();
-        const weather = weatherData.current_weather;
-
-        document.getElementById("city").innerText = name + ", " + country;
-        document.getElementById("temp").innerText = weather.temperature + " °C";
-        document.getElementById("weather").innerText = weather.weathercode;
-        document.getElementById("humidity").innerText = "-";
-        document.getElementById("wind").innerText = weather.windspeed + " m/s";
-
-        saveHistory(name);
-
-        log("6️⃣ [ASYNC] Data received");
+        saveCity(city);
 
     } catch (error) {
-        errorMsg.innerText = "City not found";
+        weatherBox.innerHTML = "<p style='color:red'>Error fetching data</p>";
     }
-
-    Promise.resolve().then(() => {
-        log("4️⃣ Promise.then (Microtask)");
-    });
-
-    setTimeout(() => {
-        log("5️⃣ setTimeout (Macrotask)");
-    }, 0);
-
-    log("2️⃣ Sync End");
 }
 
-function saveHistory(city) {
+function saveCity(city) {
+
     let cities = JSON.parse(localStorage.getItem("cities")) || [];
 
     if (!cities.includes(city)) {
-        cities.push(city);
+        cities.unshift(city);
         localStorage.setItem("cities", JSON.stringify(cities));
     }
 
-    loadHistory();
+    showHistory();
 }
 
-function loadHistory() {
-    const historyDiv = document.getElementById("history");
-    historyDiv.innerHTML = "";
+function showHistory() {
+
+    historyBox.innerHTML = "";
 
     let cities = JSON.parse(localStorage.getItem("cities")) || [];
 
-    cities.forEach(city => {
-        const btn = document.createElement("button");
-        btn.innerText = city;
-        btn.onclick = () => {
-            document.getElementById("cityInput").value = city;
-            fetchWeather();
-        };
-        historyDiv.appendChild(btn);
+    cities.forEach(function (city) {
+
+        const li = document.createElement("li");
+        li.innerText = city;
+        li.style.cursor = "pointer";
+
+        li.addEventListener("click", function () {
+            getWeather(city);
+        });
+
+        historyBox.appendChild(li);
     });
 }
 
-loadHistory();
+btn.addEventListener("click", function () {
+
+    const city = input.value.trim();
+
+    if (city !== "") {
+        getWeather(city);
+        input.value = "";
+    }
+});
